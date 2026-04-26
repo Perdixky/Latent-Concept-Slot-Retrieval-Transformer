@@ -1,0 +1,15 @@
+vocab_size: 512
+dim: 32
+slot_count: 4
+top_k: 2
+max_length: 32
+num_answer_classes: 4
+transformer_heads: 4
+transformer_layers: 1
+retention: 0.7
+answer_weight: 1.0
+contrastive_weight: 0.25
+budget_weight: 0.01
+diversity_weight: 0.01
+entropy_weight: 0.01
+distill_weight: 0.1

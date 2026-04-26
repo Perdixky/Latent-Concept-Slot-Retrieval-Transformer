@@ -1,0 +1,4 @@
+name: warmup_cosine
+warmup_steps: 2
+total_steps: 20
+min_lr_ratio: 0.1

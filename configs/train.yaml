@@ -1,0 +1,18 @@
+defaults:
+  - model: base
+  - optimizer: adamw
+  - scheduler: cosine
+  - _self_
+
+trainer:
+  steps: 20
+  grad_accumulation_steps: 1
+  max_grad_norm: 1.0
+  amp: true
+  seed: 5
+  log_every: 1
+  checkpoint_every: 10
+
+paths:
+  output_dir: runs/default
+  checkpoint_name: checkpoint.pt
