@@ -102,6 +102,7 @@ class HFLocalReader:
         *,
         device_map: str | None = "auto",
         torch_dtype: str = "auto",
+        quantization: str | None = None,
         max_new_tokens: int = 64,
         trust_remote_code: bool = True,
         renderer: PromptRenderer | None = None,
@@ -109,6 +110,7 @@ class HFLocalReader:
         self.model_id = model_id
         self.device_map = device_map
         self.torch_dtype = torch_dtype
+        self.quantization = quantization
         self.max_new_tokens = max_new_tokens
         self.trust_remote_code = trust_remote_code
         self.renderer = renderer or PromptRenderer()
@@ -142,6 +144,13 @@ class HFLocalReader:
         kwargs = {"trust_remote_code": self.trust_remote_code, "torch_dtype": self.torch_dtype}
         if self.device_map is not None:
             kwargs["device_map"] = self.device_map
+        if self.quantization is not None:
+            from transformers import BitsAndBytesConfig
+
+            if self.quantization == "4bit":
+                kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True)
+            elif self.quantization == "8bit":
+                kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
         self._model = AutoModelForCausalLM.from_pretrained(self.model_id, **kwargs)
         self._model.eval()
         return self._tokenizer, self._model

@@ -71,10 +71,19 @@ def reader_smoke(
     model_id: Annotated[str, typer.Option(help="Hugging Face model id.")] = "Qwen/Qwen3.5-4B",
     fake_reader: Annotated[bool, typer.Option(help="Use deterministic fake reader instead of loading a model.")] = False,
     max_new_tokens: Annotated[int, typer.Option(help="Maximum generated tokens for HF reader.")] = 64,
+    quantization: Annotated[
+        str | None,
+        typer.Option(help="Optional HF quantization mode: 4bit or 8bit."),
+    ] = None,
 ) -> None:
     """Run a minimal reader generation smoke test."""
 
-    reader = _build_reader(model_id=model_id, fake_reader=fake_reader, max_new_tokens=max_new_tokens)
+    reader = _build_reader(
+        model_id=model_id,
+        fake_reader=fake_reader,
+        max_new_tokens=max_new_tokens,
+        quantization=quantization,
+    )
     response = reader.generate(ReaderRequest(question=question, context=context))
     console.print(f"model={response.model_id} input_tokens={response.input_tokens} output_tokens={response.output_tokens}")
     console.print(f"answer={response.text}")
@@ -95,6 +104,10 @@ def longbench_eval(
         typer.Option(help="Also run full-context prompting, the mode comparable to official LongBench scores."),
     ] = False,
     max_new_tokens: Annotated[int, typer.Option(help="Maximum generated tokens for HF reader.")] = 32,
+    quantization: Annotated[
+        str | None,
+        typer.Option(help="Optional HF quantization mode: 4bit or 8bit."),
+    ] = None,
     chunk_words: Annotated[int, typer.Option(help="Words per LCSlot memory chunk.")] = 160,
 ) -> None:
     """Run question-only versus LCSlot LongBench-style evaluation."""
@@ -103,6 +116,7 @@ def longbench_eval(
         model_id=model_id,
         fake_reader=fake_reader,
         max_new_tokens=max_new_tokens,
+        quantization=quantization,
         fake_answer_needle=fake_answer_needle,
     )
     if fixture is not None:
@@ -169,11 +183,22 @@ def _build_reader(
     model_id: str,
     fake_reader: bool,
     max_new_tokens: int,
+    quantization: str | None,
     fake_answer_needle: list[str] | None = None,
 ):
+    quantization = _normalize_quantization(quantization)
     if fake_reader:
         return FakeReader(answer_by_prompt=_parse_fake_answer_needles(fake_answer_needle), default_answer="A")
-    return HFLocalReader(model_id=model_id, max_new_tokens=max_new_tokens)
+    return HFLocalReader(model_id=model_id, max_new_tokens=max_new_tokens, quantization=quantization)
+
+
+def _normalize_quantization(value: str | None) -> str | None:
+    if value is None:
+        return None
+    normalized = value.lower()
+    if normalized not in {"4bit", "8bit"}:
+        raise typer.BadParameter("quantization must be one of: 4bit, 8bit")
+    return normalized
 
 
 def _parse_fake_answer_needles(items: list[str] | None) -> dict[str, str]:

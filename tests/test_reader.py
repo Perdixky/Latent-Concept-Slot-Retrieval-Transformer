@@ -1,10 +1,11 @@
 import sys
+import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from lcslot.memory import MemoryBank
-from lcslot.reader import FakeReader, PromptRenderer, ReaderRequest
+from lcslot.reader import FakeReader, HFLocalReader, PromptRenderer, ReaderRequest
 from lcslot.retrieval import RetrievedChunk, RetrievalGroup
 
 
@@ -38,3 +39,41 @@ def test_fake_reader_generates_from_rendered_prompt():
     assert response.text == "B"
     assert "The answer is B." in response.prompt
     assert response.model_id == "fake-reader"
+
+
+def test_hf_reader_uses_4bit_bitsandbytes_config(monkeypatch):
+    captured: dict[str, object] = {}
+
+    class StubTokenizer:
+        @classmethod
+        def from_pretrained(cls, model_id: str, **kwargs):
+            return cls()
+
+    class StubModel:
+        @classmethod
+        def from_pretrained(cls, model_id: str, **kwargs):
+            captured.update(kwargs)
+            return cls()
+
+        def eval(self):
+            return None
+
+    class StubBitsAndBytesConfig:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        types.SimpleNamespace(
+            AutoModelForCausalLM=StubModel,
+            AutoTokenizer=StubTokenizer,
+            BitsAndBytesConfig=StubBitsAndBytesConfig,
+        ),
+    )
+
+    HFLocalReader(quantization="4bit")._load()
+
+    quantization_config = captured["quantization_config"]
+    assert quantization_config.kwargs["load_in_4bit"] is True
+    assert captured["device_map"] == "auto"

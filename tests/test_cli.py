@@ -80,3 +80,43 @@ def test_cli_longbench_eval_runs_fixture_with_fake_reader():
     assert "question_only_accuracy=0.0000" in result.stdout
     assert "lcslot_accuracy=1.0000" in result.stdout
     assert "official_longbench_v2_qwen35_4b=50.0000" in result.stdout
+
+
+def test_cli_longbench_eval_forwards_quantization_to_hf_reader(monkeypatch):
+    fixture = Path("tests/fixtures/longbench_min.jsonl")
+    captured: dict[str, str | int | None] = {}
+
+    class StubHFReader:
+        def __init__(self, *, model_id: str, max_new_tokens: int, quantization: str | None):
+            captured["model_id"] = model_id
+            captured["max_new_tokens"] = max_new_tokens
+            captured["quantization"] = quantization
+
+        def generate(self, request):
+            from lcslot.reader import ReaderResponse
+
+            return ReaderResponse(text="A", prompt=request.question, model_id=str(captured["model_id"]))
+
+    monkeypatch.setattr("lcslot.cli.HFLocalReader", StubHFReader)
+
+    result = runner.invoke(
+        app,
+        [
+            "longbench-eval",
+            "--fixture",
+            str(fixture),
+            "--model-id",
+            "Qwen/Qwen3.5-4B",
+            "--quantization",
+            "4bit",
+            "--limit",
+            "1",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert captured == {
+        "model_id": "Qwen/Qwen3.5-4B",
+        "max_new_tokens": 32,
+        "quantization": "4bit",
+    }
